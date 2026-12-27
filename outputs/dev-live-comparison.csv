@@ -1,0 +1,53 @@
+model,mode,id,question,latency_sec,generated_tokens,raw_answer,valid_id,answer,abstained,abstain_reason,pages,retrieved_pages
+qwen2.5:0.5b,fixed,D1,How many basic science courses are listed?,37.285774519998085,12,"Answer: 5
+Source: [E1]",True,"Answer: 5
+Source: [E1, p. 17]",False,,[17],"[17, 16, 15]"
+qwen2.5:0.5b,fixed,D2,What is the course code for Machine Learning?,36.81860229200174,13,"Answer: XXNNN
+Source: [E2]",True,"Answer: XXNNN
+Source: [E2, p. 137]",False,,[137],"[95, 137, 141]"
+qwen2.5:0.5b,fixed,D3,How long is the compulsory induction program in Semester I?,25.49417017000087,13,"Answer: 3 weeks
+Source: [E1]",True,"Answer: 3 weeks
+Source: [E1, p. 20]",False,,[20],"[20, 25, 64]"
+qwen2.5:0.5b,fixed,D4,Who won the Wimbledon singles championship in 2025?,0.0023158720032370184,0,,N/A,Not found in approved syllabus.,True,low_retrieval_evidence,[],[]
+qwen2.5:1.5b,fixed,D1,How many basic science courses are listed?,36.89006025400158,18,"Answer: 23 basic science courses are listed.
+
+Source: [E1]",True,"Answer: 23 basic science courses are listed.
+
+Source: [E1, p. 17]",False,,[17],"[17, 16, 15]"
+qwen2.5:1.5b,fixed,D2,What is the course code for Machine Learning?,30.428439071998582,21,"Answer: The course code for Machine Learning is PC208.
+
+Source: [E1]",True,"Answer: The course code for Machine Learning is PC208.
+
+Source: [E1, p. 95]",False,,[95],"[95, 137, 141]"
+qwen2.5:1.5b,fixed,D3,How long is the compulsory induction program in Semester I?,52.242898194999725,22,"Answer: The compulsory induction program in Semester I lasts for 3 weeks.
+
+Source: [E2]",True,"Answer: The compulsory induction program in Semester I lasts for 3 weeks.
+
+Source: [E2, p. 25]",False,,[25],"[20, 25, 64]"
+qwen2.5:1.5b,fixed,D4,Who won the Wimbledon singles championship in 2025?,0.0030828159979137126,0,,N/A,Not found in approved syllabus.,True,low_retrieval_evidence,[],[]
+qwen2.5:0.5b,section,D1,How many basic science courses are listed?,8.996462058999896,12,"Answer: 5
+Source: [E1]",True,"Answer: 5
+Source: [E1, p. 17]",False,,[17],"[17, 16, 17]"
+qwen2.5:0.5b,section,D2,What is the course code for Machine Learning?,12.795440123001754,14,"Answer: PC208
+Source: [E1]",True,"Answer: PC208
+Source: [E1, p. 95]",False,,[95],"[95, 137, 141]"
+qwen2.5:0.5b,section,D3,How long is the compulsory induction program in Semester I?,10.404488845000742,13,"Answer: Three-week duration
+Source: [E1]",True,"Answer: Three-week duration
+Source: [E1, p. 25]",False,,[25],"[25, 20, 64]"
+qwen2.5:0.5b,section,D4,Who won the Wimbledon singles championship in 2025?,0.0058367099991301075,0,,N/A,Not found in approved syllabus.,True,low_retrieval_evidence,[],[]
+qwen2.5:1.5b,section,D1,How many basic science courses are listed?,24.82136243700006,16,"Answer: Five basic science courses are listed.
+
+Source: [E1]",True,"Answer: Five basic science courses are listed.
+
+Source: [E1, p. 17]",False,,[17],"[17, 16, 17]"
+qwen2.5:1.5b,section,D2,What is the course code for Machine Learning?,36.640123196000786,21,"Answer: The course code for Machine Learning is PC208.
+
+Source: [E1]",True,"Answer: The course code for Machine Learning is PC208.
+
+Source: [E1, p. 95]",False,,[95],"[95, 137, 141]"
+qwen2.5:1.5b,section,D3,How long is the compulsory induction program in Semester I?,35.961300609997124,21,"Answer: The compulsory induction program lasts for three weeks in Semester I.
+
+Source: [E1]",True,"Answer: The compulsory induction program lasts for three weeks in Semester I.
+
+Source: [E1, p. 25]",False,,[25],"[25, 20, 64]"
+qwen2.5:1.5b,section,D4,Who won the Wimbledon singles championship in 2025?,0.011758254000596935,0,,N/A,Not found in approved syllabus.,True,low_retrieval_evidence,[],[]

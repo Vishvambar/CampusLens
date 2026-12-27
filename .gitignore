@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+.pytest_cache/
+outputs/*
+!outputs/cpu-diagnostic.csv
+!outputs/dev-live-comparison.csv
+data/eval_questions.csv

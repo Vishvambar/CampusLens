@@ -1,0 +1,5 @@
+id,category,question,reference_answer,expected_pages
+D1,easy,How many basic science courses are listed?,5,17
+D2,easy,What is the course code for Machine Learning?,PC208,18|95
+D3,hard,How long is the compulsory induction program in Semester I?,3 weeks,25
+D4,unanswerable,Who won the Wimbledon singles championship in 2025?,,
