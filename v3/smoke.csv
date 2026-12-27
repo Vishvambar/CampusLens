@@ -1,0 +1,7 @@
+id,question,criterion
+S1,How many tutorial hours does PC204 have?,zero from a typed tutorial field with a valid source
+S2,What is the combined credit value of PC202 and PC204?,7 credits with evidence for both subjects
+S3,What is the exact tuition fee in rupees for PC204?,abstain before generation with no cited page
+S4,What is the meaning of the grade FF under the grade mapping?,failure below the cutoff with an actual supporting passage
+S5,Which two topics are studied in the first unit of BS201?,supported topics and citations or an explicit abstention if support is weak
+S6,What is the total credit difference between Semesters II and VI?,6.5 credits with both total rows cited

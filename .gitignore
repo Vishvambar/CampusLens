@@ -5,3 +5,27 @@ outputs/*
 !outputs/cpu-diagnostic.csv
 !outputs/dev-live-comparison.csv
 data/eval_questions.csv
+
+# Local configuration, model weights and private benchmark input
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+*.pem
+*.key
+.ollama/
+*.gguf
+*.tar.zst
+CampusLens_Evaluation_25.csv
+
+# Regenerable document indexes and interrupted writes
+v3/outputs/index.json
+v3/outputs/records.json
+v3/outputs/*.tmp
+*.py[cod]
+
+# Local submission bundle
+/build/
+
+# Local development evidence and replay logs
+/v3/outputs/
