@@ -57,8 +57,66 @@ Two additional checks illustrate the trade-off. For U01, both baselines used “
 - BM25 plus entity, semester and attribute matches ranks up to 24 candidates. Diversification and deduplication select up to three for Qwen. A conservative 1,700-byte input allowance covers instructions, question and excerpts before chat templating. It can truncate useful context. Deterministic arithmetic can cite more than three records. The system checks source IDs, quoted spans and typed numbers where possible. String overlap cannot prove entailment, and unsupported phrasing can evade the checks. Malformed source IDs, service errors, timeouts, bad JSON and unreadable PDFs have separate tests.
 - The local app labels V3 experimental. Reviewers can inspect cited and uncited excerpts separately. Multi-part phrasing, irregular grids and missing brackets can cause refusals. Calculated answers can have awkward punctuation. This is a research prototype.
 
+## Grading and conversational reruns
+
+The following tables retain the provisional AI-assisted review. Human certification is pending. The 25 original questions and their conversational versions share the same references and expected pages. All 75 responses for each wording are available in the submission review CSVs.
+
+### Original questions
+
+| Provisional measure | V1 | V2 | V3 |
+|---|---:|---:|---:|
+| Easy / hard correct | 9/10 · 2/10 | 7/10 · 2/10 | 5/10 · 6/10 |
+| Answerable correct | 11/20 | 9/20 | 11/20 |
+| Unsupported responses | 14/25 | 14/25 | 1/25 |
+| Supported pages | 10/25 | 7/25 | 11/12 |
+
+V3 refused all five unanswerable questions and **eight answerable questions**. E01, E03, E06 and H02 failed citation validation. E07 and E09 failed claim checks. H03 and H08 lacked sufficient multi-source coverage. Inspect E10’s extra wording and H10’s missing mandatory status before accepting the draft scores.
+
+### Conversational questions
+
+A second run used AI-assisted paraphrases of the same 25 questions. Only the wording changed. The questions were already familiar, so this measures sensitivity to phrasing. The grades below are provisional.
+
+| Measure | V1 fixed | V2 section | V3 |
+|---|---:|---:|---:|
+| Answerable correct | 6/20 | 8/20 | 10/20 |
+| Explicit refusals on unanswerable questions | 1/5 | 2/5 | 5/5 |
+| Refusals on answerable questions | 0/20 | 2/20 | 7/20 |
+| Unsupported responses | 18/25 | 13/25 | 1/25 |
+| Supported pages on returned answers | 5/24 | 6/21 | 12/13 |
+| Mean / p95 latency (s) | 35.99 / 47.69 | 23.46 / 46.39 | 6.63 / 18.77 |
+
 ## Reproduction and review
 
-See the [setup and evaluation commands](../README.md) and [code walkthrough](CODE_WALKTHROUGH.md). The original V3 run preceded the readability cleanup. The conversational rerun used the release code. Both used the same model and decoding settings. The [conversational results](../README.md#conversational-questions) are reported separately.
+See the [quick start](../README.md) and [code walkthrough](CODE_WALKTHROUGH.md). The original V3 run preceded the readability cleanup. The conversational rerun used the release code. Both used the same model and decoding settings.
 
-The 53 offline tests cover both implementations. Raw runs, reference answers and individual review sheets remain in the local archive. Codex assisted with implementation, tests, documentation, the conversational rewrite and draft grading. Qwen handled local inference. Personal review is pending.
+The first collection of commands checks dependencies, compiles the source, runs the offline tests and inspects retrieval without model inference.
+
+```sh
+.venv/bin/python -m pip check
+.venv/bin/python -m compileall -q src tests scripts v3
+.venv/bin/python -m pytest -q
+.venv/bin/python -m v3.debug "How many tutorial hours does PC204 have?"
+```
+
+To use the original app, stop V3 with Ctrl+C and launch the baseline interface. Choose fixed or section in the radio control.
+
+```sh
+.venv/bin/python -m streamlit run src/app.py --server.address 127.0.0.1 --browser.gatherUsageStats false
+```
+
+For a **separate reproduction** of the controlled runs, supply the original local `data/eval_questions.csv` with header `id,category,question,reference_answer,expected_pages`. Use one-based physical pages joined by pipes. Keep the order, settings and model residency consistent. The following commands create a separate destination. Grade copies before interpreting the comparison. Missing scores appear as N/A.
+
+```sh
+run_dir=$(mktemp -d outputs/repeat.XXXXXX)
+.venv/bin/python -m src.eval run --questions data/eval_questions.csv --chunk-mode fixed --out "$run_dir/run_v1_fixed.csv"
+.venv/bin/python -m src.eval run --questions data/eval_questions.csv --chunk-mode section --out "$run_dir/run_v2_section.csv"
+.venv/bin/python -m src.eval compare --before "$run_dir/run_v1_fixed.csv" --after "$run_dir/run_v2_section.csv" --out "$run_dir/comparison.md"
+```
+
+The historical V3 command was `.venv/bin/python -m v3.run regression`. It refuses an existing result directory. Preserve that directory. The independent developer fixtures live in [v3/smoke.csv](../v3/smoke.csv). Earlier [CPU probes](../outputs/cpu-diagnostic.csv) and [model comparisons](../outputs/dev-live-comparison.csv) are separate from the benchmark.
+
+## Provenance and disclosure
+
+- AICTE, 2021, [Artificial Intelligence & Data Science model curriculum](<https://www.aicte-india.org/sites/default/files/Model_Curriculum/CS%20(AIDS).pdf>). The [published reference](https://app.cochat.ai/papers/10.1145/3561833.3561843) records this URL. The publisher endpoint was unavailable during release review. The [bundled PDF](../data/syllabus.pdf) is the measured input, SHA-256 `2b60b80659a47056f5465ae55fa525b6d7447fbcd3981f4d28a72b6675d83dcc`.
+- Fedora, Python 3.12.16, Intel i5-4300M, four logical CPUs, 7.44 GiB usable RAM. Ollama at `127.0.0.1:11434`, `qwen2.5:1.5b` Q4_K_M, digest prefix `65ec06548149`, two threads, zero GPU layers, temperature 0, seed 42, 2,048 context tokens, 96 output tokens, 120 s HTTP timeout.
+- The original evaluation questions and references came from the supplied `CampusLens_Evaluation_25.csv` by format conversion. Their authorship is unverified. Codex assisted with development, tests, analysis, grading drafts and documentation. Qwen handled local generation. No grades are presented as personally certified.
