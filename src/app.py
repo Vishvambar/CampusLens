@@ -16,7 +16,7 @@ st.set_page_config(page_title="CampusLens Local", page_icon="📚")
 st.title("CampusLens Local")
 with pymupdf.open(PDF) as pdf:
     st.caption(f"{PDF.name}  ·  {len(pdf)} PDF pages  ·  {MODEL}  ·  CPU only")
-mode = st.radio("Chunking", ["fixed", "section"], index=0, horizontal=True)
+mode = st.radio("Chunking", ["fixed", "section"], index=1, horizontal=True)
 
 
 @st.cache_resource
