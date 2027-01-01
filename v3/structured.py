@@ -4,6 +4,7 @@ from decimal import Decimal
 
 from v3.extract import HOURS, NUMBER, clean
 from v3.retrieve import terms
+from v3.policy import pass_decision, degree_total, assessment_weights, elective_slots, module_title, literal_curriculum_extract
 
 MISSING = "missing_attribute_evidence"
 INCOMPLETE = "incomplete_multi_source_evidence"
@@ -61,6 +62,8 @@ def course_records(q, ranked, key):
     """Keep matching rows in retrieval order so citation numbers stay stable."""
     records = [r for r in ranked if r["key"] == key and r["kind"] in ("detail", "row")]
     if not q.sems:
+        if re.search(r"\btable\b", q.q):
+            records.sort(key=lambda r: 0 if r["kind"]=="row" else 1)
         return records
 
     scoped = []
@@ -76,6 +79,10 @@ def course_records(q, ranked, key):
                 continue
             if not record.get("meta", {}).get("semester"):
                 scoped.append(record)
+    if re.search(r"\btable\b",q.q):
+        # If the user names a semester table, favor its explicitly labelled row
+        # over a general category table with the same values. Retain conflicting details.
+        scoped.sort(key=lambda r: 0 if r["kind"]=="row" and re.search(r"^semester\b",r["section"],re.I) else 1)
     return scoped
 
 
@@ -90,9 +97,16 @@ def resolve(q, ranked):
     def refuse(reason):
         return "", [], reason
 
+    for policy in (pass_decision, degree_total, assessment_weights, elective_slots, module_title, literal_curriculum_extract):
+        result = policy(q, ranked)
+        if result is not None:
+            return result
     if q.nav or not q.attrs:
         return None
     if re.search(r"\b(?:fee|stipend|version|deadline|salary|percentage|percent|attendance|marks?|cost|price|assessment)\b", q.q):
+        return None
+    if re.search(r"\belective slots?\b",q.q):
+        # A single course detail is not proof of eligible slot(s) or combined credits.
         return None
     targets = q.targets
     attrs = list(q.attrs)
@@ -158,6 +172,11 @@ def resolve(q, ranked):
             if not category:
                 return refuse(INCOMPLETE)
             clauses.append(category["section"]+" "+cite(category))
+        if re.search(r"\baudit courses?\b",q.q):
+            audit_pages={r["page"] for r in group if r["kind"]=="row" and re.search(r"\baudit courses?\b",r["section"],re.I)}
+            note=next((r for r in ranked if r["page"] in audit_pages and re.search(r"mandatory non-credit courses",r["text"],re.I)),None)
+            if note:
+                clauses.append("The audit table identifies these as mandatory non-credit courses "+cite(note))
         for attr in attrs:
             facts = {}
             for row in group:

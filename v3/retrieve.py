@@ -5,6 +5,7 @@ from collections import defaultdict
 from rank_bm25 import BM25Okapi
 
 from v3.extract import HOURS, SEM
+from v3.policy import degree_intent, assessment_weight_intent, DEGREE_TOTAL_RE, WEIGHT_RE, elective_intent, SLOT_RE
 
 ROMAN = "I II III IV V VI VII VIII IX X XI XII".split()
 ORDINAL = "first second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth".split()
@@ -45,7 +46,7 @@ def semester(s):
 
 def semesters(q):
     found = []
-    for m in re.finditer(r"(?i)\bsemesters?\s*[-:]?\s*([ivx]+|\d+)\b(?:\s*(?:and|versus|vs\.?|&|,)\s*([ivx]+|\d+)\b)?", q):
+    for m in re.finditer(r"(?i)\b(?:semesters?|sem\.?)\s*[-:]?\s*([ivx]+|\d+)\b(?:\s*(?:and|versus|vs\.?|&|,)\s*([ivx]+|\d+)\b)?", q):
         found.extend(semester(g) for g in m.groups() if g)
     for m in re.finditer(r"(?i)\b(\d+|[a-z]+)(?:st|nd|rd|th)?\s+semester\b",q):
         if m[1].lower() in ORDINAL or m[1].isdigit() or m[1].upper() in ROMAN:
@@ -70,7 +71,7 @@ def attributes(q):
             attrs.append("weekly")
     if re.search(r"\b(duration|how long|how many (?:days|weeks|months)|does .+ last)\b",q):
         attrs.append("duration")
-    if re.search(r"\bwhen\b",q) and "semester" not in q and "deadline" not in q:
+    if re.search(r"(?:^|[?.;]\s*)when\b",q) and "semester" not in q and "deadline" not in q:
         attrs.append("timing")
     if re.search(r"\b(?:what|which) semester\b",q):
         attrs.append("semester")
@@ -121,10 +122,53 @@ class Query:
                     alt = title[:suffix.start()] + other[1]
                     self.targets.extend(titles.get(alt,[alt]))
             self.targets = list(dict.fromkeys(self.targets))
+        # Associated module requests are safe only for an unambiguous target or explicit
+        # code-heading pairs. Multiple named targets without a clear pairing remain gated.
+        self.module_requests = module_requests(question, self.targets, self.ambiguous)
         self.total_sem = bool(self.sems and not self.targets and (self.sum or self.compare) and self.attrs
                               and not re.search(r"\bcourses?\b",q))
         self.split = [set(terms(x)) for x in re.split(r"(?i)\b(?:and|versus|vs)\b|[;?]",question)]
         self.split = [s for s in self.split if len(s)>=2]
+
+
+MODULE_REF = re.compile(r"(?i)\b(module|unit)\s*[-:]?\s*(\d+|[ivx]+)\b|\b("+"|".join(ORDINAL)+r")\s+(module|unit)\b")
+
+
+def module_requests(question, targets, ambiguous=False):
+    if not targets or ambiguous:
+        return []
+    refs = []
+    for m in MODULE_REF.finditer(question):
+        unit = (m[1] or m[4]).lower()
+        number = semester(m[2] or m[3])
+        if number not in ROMAN:
+            continue
+        refs.append((m, unit, number))
+    if not refs or len(refs)>3:
+        return []
+    if len(targets)==1:
+        # For more than one unit, require each explicitly named heading.
+        return list(dict.fromkeys((targets[0],unit,num) for _,unit,num in refs))
+    # Prefer explicit adjacent course-code and heading pairs. No guessed pairing.
+    codes = [(m, code(m[0])) for m in CODE.finditer(question) if code(m[0]) in targets]
+    if len(codes)!=len(targets) or len(refs)!=len(targets):
+        return []
+    pairs = []
+    for m,unit,num in refs:
+        distances = sorted((min(abs(m.start()-cm.end()), abs(cm.start()-m.end())),c)
+                           for cm,c in codes if not (m.start()<cm.end() and cm.start()<m.end()))
+        if not distances or distances[0][0]>35 or (len(distances)>1 and distances[0][0]==distances[1][0]):
+            return []
+        pairs.append((distances[0][1],unit,num))
+    return pairs if {p[0] for p in pairs}==set(targets) else []
+
+
+def heading_span(text, unit, numeral):
+    """Find literal heading, not a number in an unrelated field."""
+    for m in re.finditer(r"(?i)\b(module|unit)\s*[-:]?\s*(\d+|[ivx]+)\s*[:.\-–]",text):
+        if m[1].lower()==unit and semester(m[2])==numeral:
+            return m
+    return None
 
 
 def has_module(q, text):
@@ -148,8 +192,9 @@ def overlaps_selected(hit, selected):
 
 
 class Index:
-    def __init__(self, records):
+    def __init__(self, records, module_focus=True):
         self.records = records
+        self.module_focus = module_focus
         titles = defaultdict(set)
         self.keys = []
         self.categories = {}
@@ -172,6 +217,8 @@ class Index:
 
     def search(self, question, limit=24):
         q = Query(question,self.titles)
+        if not self.module_focus:
+            q.module_requests = []
         scores = self.bm25.get_scores(sorted(q.tokens))
         candidates = []
         for r, tokens, raw, key in zip(self.records, self.tokens, scores, self.keys):
@@ -181,9 +228,20 @@ class Index:
             sem = fields.get("semester") or r.get("meta",{}).get("semester","")
             target = key in q.targets
             overlap = set(tokens) & q.tokens
-            if not target and not any(not t.isdigit() for t in overlap):
+            policy_source = (degree_intent(q) and DEGREE_TOTAL_RE.search(r["text"])) or (
+                assessment_weight_intent(q) and (WEIGHT_RE.search(r["text"]) or re.search(r"for theory courses\s*:\s*$",r["text"],re.I)))
+            slot_source = elective_intent(q) and SLOT_RE.match(fields.get("title",""))
+            if not target and not policy_source and not slot_source and not any(not t.isdigit() for t in overlap):
                 continue
             modifiers = {}
+            # Evidence reservation is based on source rule language, not hard-coded pages.
+            if degree_intent(q) and DEGREE_TOTAL_RE.search(r["text"]):
+                modifiers["explicit programme total"] = 80
+            if assessment_weight_intent(q) and (WEIGHT_RE.search(r["text"]) or re.search(r"for theory courses\s*:\s*$",r["text"],re.I)):
+                modifiers["explicit assessment scheme"] = 80
+            if slot_source:
+                if r["kind"]=="detail" or sem in q.sems:
+                    modifiers["elective slot"] = 80
             if target:
                 modifiers["entity"] = 12
             elif q.targets and key:
@@ -194,7 +252,10 @@ class Index:
                 modifiers["numeric predicate"] = 10
             if q.total_sem and r["kind"]=="total" and sem:
                 modifiers["semester total"] = 12
-            if q.module or q.ordinal:
+            if q.module_requests:
+                if any(key==target and heading_span(r["text"],unit,num) for target,unit,num in q.module_requests):
+                    modifiers["module heading"] = 12
+            elif q.module or q.ordinal:
                 if has_module(q,r["text"]):
                     modifiers["module heading"] = 12
             if q.tokens.intersection({"definition","conversion"}) and r["kind"]=="rate":
@@ -234,6 +295,11 @@ class Index:
                     reserved.append(record)
                     break
 
+        for target,unit,num in q.module_requests:
+            match = next((r for r in candidates if r["key"]==target and heading_span(r["text"],unit,num)),None)
+            if match:
+                reserved.append(match)
+
         # Reserve slots before applying the limit, then restore score order.
         unique = {r["id"]: r for r in reserved + candidates}
         ranked = list(unique.values())[:limit]
@@ -251,6 +317,14 @@ class Index:
 
     def passages(self,q,ranked,k=3):
         """Greedy diversity over query parts. Never use metadata as source text."""
+        if q.module_requests:
+            focused = []
+            for target,unit,num in q.module_requests:
+                candidate = next((r for r in ranked if r["key"]==target and heading_span(r["excerpt"],unit,num)),None)
+                if candidate:
+                    focused.append(dict(candidate,focus_module=(unit,num)))
+            if len(focused)==len(q.module_requests):
+                return focused[:k]
         selected = []
         covered = set()
         remaining = list(ranked)

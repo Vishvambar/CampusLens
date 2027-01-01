@@ -1,4 +1,4 @@
-"""Experimental V3 entry point, based on the frozen CampusLens Streamlit UI."""
+"""V4 · reliability development entry point, based on the frozen CampusLens Streamlit UI."""
 import csv
 import sys
 from pathlib import Path
@@ -15,9 +15,9 @@ from v3.extract import PDF, load_records
 from v3.qa import answer
 from v3.retrieve import Index
 
-st.set_page_config(page_title="CampusLens Local · V3", page_icon="📚")
+st.set_page_config(page_title="CampusLens Local · V4", page_icon="📚")
 st.title("CampusLens Local")
-st.badge("Experimental V3",color="orange")
+st.badge("V4 · reliability development",color="orange")
 try:
     with pymupdf.open(PDF) as pdf:
         st.caption(f"{PDF.name} · {len(pdf)} physical pages · {MODEL} · CPU only")
@@ -64,6 +64,7 @@ if st.button("Find answer",type="primary",disabled=not question):
         elif result["abstained"]:
             st.warning(result["answer"])
             st.caption(result["reason"])
+            st.caption("The retrieved excerpts below are evidence for inspection, not a verified answer.")
         else:
             st.subheader("Answer")
             st.text(result["answer"])
