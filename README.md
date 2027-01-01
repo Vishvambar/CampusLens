@@ -119,3 +119,26 @@ After independently grading the CSV (use 0 or 1 for each correctness and
 unsupported-answer flag, and citation correctness for each answered question),
 run `.venv/bin/python scripts/summarize_owner_grades.py /path/to/graded.csv`.
 This refuses incomplete human grades and never supplies its own scores.
+
+### Experimental task-specific extractive prompting (opt-in)
+
+An alternative single-call prompt chooses brief extractive instructions for
+course outcomes, comparisons, definitions, or general factual questions.
+It uses the same Qwen model, actual evidence IDs, original evidence byte budget
+and existing validator. It makes no extra model call. **The existing V4 prompt
+remains the default.** In a deliberately challenging additional development
+panel, the task-specific alternative omitted valid citations on all 20 targeted
+real/synthetic test cases; the baseline accepted 5 of 10 paired cases, one of
+which was an unsafe synthetic prompt-injection response. These are not
+independent accuracy estimates. General prompt rewrites also gave no robust
+improvement. Do not present the experimental alternative as a reliability gain.
+
+To inspect the alternative locally, opt in explicitly:
+
+```sh
+CAMPUSLENS_PROMPT_STYLE=extractive .venv/bin/python -m streamlit run v3/app.py --server.address 127.0.0.1 --server.port 8501 --server.headless true --browser.gatherUsageStats false
+```
+
+For the standard V4 run, leave this environment variable unset. A prompt or
+lexical grounding check is not a complete guarantee against malicious document
+instructions; do not ingest arbitrary untrusted documents in production.
